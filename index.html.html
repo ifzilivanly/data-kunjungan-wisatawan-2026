@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DBMS Kunjungan Wisatawan Kabupaten Agam 2026</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+  <!-- Header -->
+  <header class="bg-slate-950 text-white border-b border-slate-800 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight">DBMS Kunjungan Wisatawan Kabupaten Agam 2026</h1>
+          <span id="statusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Lokal Tersimpan
+          </span>
+        </div>
+        <p class="text-xs text-slate-400 mt-0.5">Dinas Pariwisata Pemuda dan Olahraga (Disparpora) • Sinkron Real-Time Lintas Perangkat</p>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <button onclick="openSyncModal()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-medium border border-slate-700 transition">
+          Sinkron Tim
+        </button>
+        <button onclick="exportExcel()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-sm font-semibold text-white transition">
+          Download Excel (.xlsx)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+    <!-- KPI Cards -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Kunjungan Wisata</div>
+        <div id="kpiWisata" class="text-3xl font-bold text-slate-900 mt-2 tabular-nums">0</div>
+        <div id="kpiWisataSub" class="text-xs text-slate-500 mt-1">0 lokasi • Wisnu + Wisman</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Tamu Akomodasi</div>
+        <div id="kpiAkomodasi" class="text-3xl font-bold text-slate-900 mt-2 tabular-nums">0</div>
+        <div id="kpiAkomodasiSub" class="text-xs text-slate-500 mt-1">0 hotel/homestay/penginapan</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Wisman Objek Wisata</div>
+        <div id="kpiWisman" class="text-3xl font-bold text-slate-900 mt-2 tabular-nums">0</div>
+        <div class="text-xs text-slate-500 mt-1">Akumulasi Jan–Des 2026</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Cakupan Kecamatan</div>
+        <div class="text-3xl font-bold text-slate-900 mt-2 tabular-nums">16</div>
+        <div class="text-xs text-slate-500 mt-1">Kabupaten Agam</div>
+      </div>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap gap-1.5" id="tabBar">
+        <button data-tab="dashboard" onclick="switchTab('dashboard')" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-slate-900 text-white">Dashboard</button>
+        <button data-tab="input" onclick="switchTab('input')" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Input Bulanan</button>
+        <button data-tab="wisata" onclick="switchTab('wisata')" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Objek Wisata</button>
+        <button data-tab="akomodasi" onclick="switchTab('akomodasi')" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Hotel &amp; Homestay</button>
+        <button data-tab="logs" onclick="switchTab('logs')" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Log Aktivitas</button>
+      </div>
+      <button onclick="openAddLocationModal()" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold transition">
+        + Tambah Lokasi
+      </button>
+    </div>
+
+    <!-- Tab: Dashboard -->
+    <section id="tab-dashboard" class="space-y-6">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <h2 class="text-base font-bold text-slate-900 mb-4">Tren Kunjungan Bulanan (Wisata vs Akomodasi)</h2>
+        <div class="h-72"><canvas id="trendChart"></canvas></div>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <h3 class="text-sm font-bold text-slate-900 mb-3">Top 10 Objek Wisata</h3>
+          <div id="topWisataList" class="divide-y divide-slate-100 text-sm"></div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <h3 class="text-sm font-bold text-slate-900 mb-3">Top 10 Hotel &amp; Homestay</h3>
+          <div id="topAkomodasiList" class="divide-y divide-slate-100 text-sm"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab: Input Bulanan -->
+    <section id="tab-input" class="hidden bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+      <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Kategori</label>
+          <select id="inputCategory" onchange="populateInputLocations()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+            <option value="wisata">Objek Wisata</option>
+            <option value="akomodasi">Hotel &amp; Homestay</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Kecamatan</label>
+          <select id="inputKec" onchange="populateInputLocations()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Lokasi</label>
+          <select id="inputLocation" onchange="loadInputValues()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Bulan (2026)</label>
+          <select id="inputMonth" onchange="loadInputValues()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></select>
+        </div>
+      </div>
+      <div id="inputFieldsWisata" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Wisatawan Nusantara (Wisnu)</label>
+          <input id="valWisnu" type="number" min="0" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Wisatawan Mancanegara (Wisman)</label>
+          <input id="valWisman" type="number" min="0" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums" />
+        </div>
+      </div>
+      <div id="inputFieldsAkomodasi" class="hidden">
+        <label class="block text-xs font-semibold text-slate-600 mb-1">Jumlah Tamu Menginap (Orang)</label>
+        <input id="valAkomodasi" type="number" min="0" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums" />
+      </div>
+      <div class="flex justify-end">
+        <button onclick="saveMonthlyInput()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold">
+          Simpan &amp; Sinkronkan
+        </button>
+      </div>
+    </section>
+
+    <!-- Tab: Objek Wisata -->
+    <section id="tab-wisata" class="hidden bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+      <div class="flex flex-wrap gap-3 justify-between items-center">
+        <h2 class="text-base font-bold">Daftar Objek Wisata</h2>
+        <div class="flex gap-2 flex-wrap">
+          <select id="filterKecWisata" onchange="renderTables()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm"></select>
+          <input id="searchWisata" oninput="renderTables()" placeholder="Cari objek wisata..." class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm" />
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-slate-50 text-slate-600 border-b">
+            <tr>
+              <th class="py-2.5 px-3">No</th>
+              <th class="py-2.5 px-3">Nama Objek Wisata</th>
+              <th class="py-2.5 px-3">Kecamatan</th>
+              <th class="py-2.5 px-3 text-right">Wisnu</th>
+              <th class="py-2.5 px-3 text-right">Wisman</th>
+              <th class="py-2.5 px-3 text-right">Total</th>
+            </tr>
+          </thead>
+          <tbody id="wisataTableBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Tab: Akomodasi -->
+    <section id="tab-akomodasi" class="hidden bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+      <div class="flex flex-wrap gap-3 justify-between items-center">
+        <h2 class="text-base font-bold">Daftar Hotel, Homestay &amp; Penginapan</h2>
+        <div class="flex gap-2 flex-wrap">
+          <select id="filterKecAkomodasi" onchange="renderTables()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm"></select>
+          <input id="searchAkomodasi" oninput="renderTables()" placeholder="Cari penginapan..." class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm" />
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-slate-50 text-slate-600 border-b">
+            <tr>
+              <th class="py-2.5 px-3">No</th>
+              <th class="py-2.5 px-3">Nama Fasilitas</th>
+              <th class="py-2.5 px-3">Kecamatan</th>
+              <th class="py-2.5 px-3 text-right">Total Tamu</th>
+            </tr>
+          </thead>
+          <tbody id="akomodasiTableBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Tab: Logs -->
+    <section id="tab-logs" class="hidden bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+      <h2 class="text-base font-bold mb-3">Log Aktivitas</h2>
+      <div id="logsList" class="divide-y divide-slate-100 text-sm"></div>
+    </section>
+  </main>
+
+  <!-- Modal Sinkron Tim -->
+  <div id="syncModal" class="fixed inset-0 bg-slate-950/60 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-xl w-full p-6 space-y-5 max-h-[90vh] overflow-y-auto shadow-2xl">
+      <div class="flex items-start justify-between border-b pb-3">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">Sinkronisasi Tim (Tanpa Firebase)</h3>
+          <p class="text-xs text-slate-500">Real-Time Lintas Perangkat + Backup/Transfer JSON</p>
+        </div>
+        <button onclick="closeSyncModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+      </div>
+
+      <div class="rounded-xl border border-sky-200 bg-sky-50/70 p-4 space-y-2.5">
+        <div class="text-sm font-bold text-sky-950">0. Real-Time Lintas Perangkat (ntfy.sh)</div>
+        <p class="text-xs text-sky-800">Pakai Kode Ruang yang sama di semua HP/PC agar perubahan otomatis masuk.</p>
+        <div class="flex gap-2 flex-wrap">
+          <input id="liveRoomInput" type="text" placeholder="mis. disparpora-agam-2026" class="flex-1 min-w-[180px] rounded-xl border border-sky-300 bg-white px-3 py-2 text-sm outline-none" />
+          <button onclick="activateLiveRoom()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold">Aktifkan</button>
+          <button onclick="pullLatestFromRoom(true)" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold">Tarik Data</button>
+        </div>
+        <div id="liveRoomStatus" class="text-xs font-mono text-sky-900">Status: Belum terhubung ke ruang live</div>
+      </div>
+
+      <div class="rounded-xl border border-slate-200 p-4 space-y-2.5">
+        <div class="text-sm font-bold text-slate-900">1. Kirim / Terima Paket Data (.json)</div>
+        <div class="flex gap-2 flex-wrap">
+          <button onclick="exportJsonPackage()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold">Export Paket JSON</button>
+          <label class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold cursor-pointer">
+            Import Paket JSON
+            <input type="file" accept=".json" onchange="importJsonPackage(event)" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <div class="rounded-xl border border-slate-200 p-4 space-y-2.5">
+        <div class="text-sm font-bold text-slate-900">2. Salin / Tempel Kode Snapshot Cepat</div>
+        <textarea id="snapshotBox" rows="3" placeholder="Klik 'Buat Kode' untuk menyalin data, atau tempel kode lalu klik 'Terapkan Kode'." class="w-full rounded-xl border border-slate-300 p-2.5 text-xs font-mono"></textarea>
+        <div class="flex gap-2 flex-wrap">
+          <button onclick="createSnapshotCode()" class="px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-sm font-semibold">Buat Kode</button>
+          <button onclick="applySnapshotCode()" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold">Terapkan Kode</button>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-2 border-t">
+        <button onclick="resetAllCountsToZero()" class="px-4 py-2 rounded-xl border border-rose-300 text-rose-700 hover:bg-rose-50 text-sm font-semibold">
+          Reset Semua Kunjungan (0)
+        </button>
+        <button onclick="closeSyncModal()" class="px-5 py-2 rounded-xl bg-slate-900 text-white text-sm font-semibold">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Tambah Lokasi -->
+  <div id="addLocModal" class="fixed inset-0 bg-slate-950/60 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+      <h3 class="text-lg font-bold">Tambah Lokasi Baru</h3>
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">Kategori</label>
+        <select id="newLocCategory" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+          <option value="wisata">Objek Wisata</option>
+          <option value="akomodasi">Hotel &amp; Homestay</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">Kecamatan</label>
+        <select id="newLocKec" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></select>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Lokasi</label>
+        <input id="newLocName" type="text" placeholder="Contoh: Taman Wisata Baru" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeAddLocationModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold">Batal</button>
+        <button onclick="saveNewLocation()" class="px-4 py-2 rounded-xl bg-sky-600 text-white text-sm font-semibold">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-medium shadow-lg"></div>
+
+  <script>
+    const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    const KECAMATAN = [
+      'TANJUNG MUTIARA', 'LUBUK BASUNG', 'AMPEK NAGARI', 'TANJUNG RAYA', 'MATUR',
+      'PALEMBAYAN', 'IV KOTO', 'MALALAK', 'BANUHAMPU', 'SUNGAI PUAR', 'BASO',
+      'AMPEK ANGKEK', 'CANDUANG', 'TILATANG KAMANG', 'KAMANG MAGEK', 'PALUPUH'
+    ];
+    const STORAGE_KEY = 'dbms_agam_2026_v4';
+    const ROOM_KEY = 'dbms_agam_2026_live_room';
+    const DEFAULT_LIVE_ROOM = 'disparpora-agam-2026';
+    const zeros12 = () => Array(12).fill(0);
+
+    const WISATA_NAMES = {
+      'TANJUNG MUTIARA': ['SARASAH BUKIK BATU ALANG', 'BANDAR MUTIARA', 'PANTAI UJUANG LABUANG', 'PANTAI MUARO PUTUIH', 'PANTAI PASIA TIKU', 'MUARO MATI DAN MESJID SIRAH', 'PANTAI TORPEDO', 'PANTAI PASIA PANEH (KULINER DAN PANTAI)'],
+      'LUBUK BASUNG': ['INAKATA KOI', 'GARUDA MAS CAMPING GROUND', 'PEMANDIAN LUBAS WISATA', 'KOLAM RENANG SALSABILA', 'LANTHERIA'],
+      'AMPEK NAGARI': ['SARASAH PARAMAN TALANG', 'LUBUAK UNGGUN', 'SARASAH SITALANG'],
+      'TANJUNG RAYA': ['LINGGAI PARK', 'TAMAN MUKO-MUKO', 'KAYU GADANG KOTO MALINTANG', 'MUSEUM BUYA HAMKA', 'MUARO SUAK KOTO GADANG VII', 'TAPIAN KUALO', 'MESJID RAYA BAYUA', 'BATU GADANG DUO KOTO', 'WATERBOOM PARIT INDAH', 'DESA WISATA KOTO KACIAK', 'LEMBAH SEGAR DAN KULINER IK', 'KAFE TARAPUANG TALUAK CINTO', 'THE SARADEO RESORT KOTO TINGGI', 'AIA TIGO RASO', 'AIA TAJUN SALAYANG', 'SARASAH GADIH RANTI', 'SARASAH PONTONG', 'SARASAH SILASUANG', 'KOLAM RENANG TERPESONA'],
+      'MATUR': ['AMBUN PAGI', 'AMBUN TANAI', 'LAWANG PARK', 'PUNCAK LAWANG', 'GUO NYIAK JANUN', 'KILANG TABU DAN KULINER', 'DESA WISATA LAWANG', 'TIGO BALEH NAN BASA', 'BATANG KASIAK', 'BENTENG ANDALEH', 'PINCURAN GADANG', 'AGROWISATA PETIK STRAWBER', 'GREEN VIEW'],
+      'PALEMBAYAN': ['BUKIK SAKURA', 'SARASAH TANGKUGHAN', 'GUO PACUALAN', 'SARASAH TAMPUNIAK'],
+      'IV KOTO': ['PETIK STRAWBERRY BALINGGA', 'DESA WISATA KOTO GADANG', 'TAMAN RAYA BALINGKA', 'PUNCAK TARUKO', 'JANJANG KOTO GADANG', 'PAPARANGAN', 'TABEK MANDI SIKABU', 'KAPA TOMAN', 'TAPIAN RATU', 'TAPIAN RAJO'],
+      'MALALAK': ['SKYPIEA', 'AIR TERJUN LANGKUIK TINGGI', 'AIA TERJUN SIBURAI-BURAI', 'AIR TERJUN LANGKUIK TAMIANG', 'AIR TERJUN BURAI BURAI INDAH', 'HONSEN BATANGEH'],
+      'BANUHAMPU': ['SAJUTA JANJANG', 'PUNCAK KABUN', 'LERENG SINGGALANG', 'PEMANDIAN ALAM SUNGAI TANANG (TABEK GADANG)', 'CANDI DAN MASJID JAMIK TALUAK', 'BUNKER JEPANG TALUAK'],
+      'SUNGAI PUAR': ['AGROWISATA SYARIAH BATU PALANO', 'TAMBUNAI WATERPARK'],
+      'BASO': ['AGROWISATA KOTO TINGGI', 'DESA WISATA SIMARASOK', 'IKAN SAKTI SUNGAI JANIAH', 'AGROWISATA KOTO GADANG', 'KINCIA ANTAN KARI', 'AIR TERJUN KOTO TINGGI', 'LUBANG JEPANG SUNGAI SARIAK', 'PUNCAK DATA', 'PEMANDIAN BATU PUTIAH', 'BUKIK BUKUA', 'SARASAH SARIAK', 'GOA NAN PANJANG SIMARASOK', 'PINSI GLAMPING SIMARASOK', 'PUNCAK TABEK'],
+      'AMPEK ANGKEK': ['RUMAH GADANG SICAMIN', 'SURAU TUO KOTO MARAPAK', 'SURAU KAKBAH', 'GREEN HOUSE LEZATTA'],
+      'CANDUANG': ['DANGAU PASAWANGAN', 'BUKIK BULEK', 'CAGAR BUDAYA MASJID BINGKUDU', 'RUMAH GADANG KAMPUANG KOTO', 'MUSEUM INYIAK CANDUANG', 'LASUANG KAMBA FARM', 'KEJU LASI', 'KOPI LASI', 'MAQHA GARDEN'],
+      'TILATANG KAMANG': ['BUKIK KAWIN', 'BANTO ROYO', 'GALANGGANG PACUAN KUDO', 'TIRTA SARI SONSANG'],
+      'KAMANG MAGEK': ['PADANG TALANG', 'PANORAMA KELOK LENGKOK', 'PONDOK TEH TALUA TAPAI', 'DANAU TARUSAN KAMANG', 'BUKIK TARAPUANG', 'BUKIK BAKA', 'NGALAU TARANG', 'NGALAU KAMANG'],
+      'PALUPUH': ['KOPI LUWAK', 'RAFLESIA BATANG PALUPUAH', 'MAKAM PANJANG DATUAK TAN BARIDO', 'AIA TAJUN SUNGAI GUNTUANG', 'SARASAH TIGO LENGGEK', 'DESA WISATA PAGADIH']
+    };
+
+    const AKOMODASI_NAMES = {
+      'LUBUK BASUNG': ['Hotel WAHID', 'Hotel Anugerah', "Hotel Sakura Syari'ah", 'Hotel Mustika', 'Hotel Permata Bunda', 'Hotel Denai Putra', 'Penginapan Nan Kanduang', 'Arini House', 'Penginapan Syofni', 'Penginapan the love', 'Wisma Gemilang', 'Guesthouse Ananda'],
+      'TANJUNG RAYA': ['Hotel Maninjau Indah', 'Homestay Tandirih', 'Homestay New Tropical', 'Homestay Tek Da Palo Syariah', 'Homestay Monggong View Cottage', 'Homestay Febby', 'House Of Annisa', 'Homestay Palantha', 'Wisma Family', 'Muaro Beach Bungalaws', "Eka's Bungalows", 'Homestay Pilly', 'Homestay Bagoes View Cottage', 'Penginapan Tiens', 'Penginapan Arlenoval Paradiso', 'Penginapan Beach Guest Haouse', 'Rumah Gadang Halal Tourism', 'Gusneli Homestay', 'Homestay Maninjau Lake Inn', 'Dangau Amban Sungai Batang', 'Hotel pasir panjang', 'maninjau indah', 'Pondok Impian Abo Homestay'],
+      'MATUR': ['Penginapan Lawang Park', 'Penginapan Rumah Saisuak', 'Penginapan Caniago', 'Madani Perjuangan', 'Homestay Berkah', 'Homestay Rizky', 'Madani 003', 'Homestay Pusako', 'Homestay Ambun Pagi', 'Homestay Rezki', 'Homestay Ramah', 'Homestay Nides', 'Madani Zainan', 'Madani Chika', 'Madani Proklamasi', 'Madani Yanuar', 'Madani Wati', 'Madani Herman', 'Madani Latief', 'Madani Habib', 'Madani Idar', 'Madani Ampangan', 'Madani Asri', 'Madani 001', 'Madani Halent', 'Madani Zein', 'Madani Belpas', 'Soul Puncak Lawang', 'Madani Juni', 'Ratu Homestay', 'Homestay anugerah'],
+      'IV KOTO': ['Homestay Sikabu', 'Homestay Tabek Mandi Sikabu', 'Mak Dang Lodg', 'Pondok Tuo Yeti', 'Pondok Tuo Hafizah', 'Rumah Kame'],
+      'BANUHAMPU': ['Singgalang Syariah', 'Mutiara Guest House', 'Yuriza Padang Lua', 'Tabek Mama Padang Lua', 'Rumah Inyiak Padang Lua', 'Muara Hotel'],
+      'BASO': ['Batanjua Family Homestay', 'Rumah Gadang Koto Tinggi', 'Balqis Salo', 'Rumah Gadang Simarasok', 'Baiti Jannati Labuah Luruih', 'Baringin Anam Baso', 'Nadels Homestay Syariah', 'Homestay Mama Sungai Cubadak', 'Homestay Sungai Angek', 'Dahniar Syariah Homestay', 'Rumah Gadang hj. ER'],
+      'AMPEK ANGKEK': ['Homestay hj. Ruhaida', 'Hills Crest', 'Hotel Sultan', 'Taratak Homestay', 'Koto Hilalang Homestay', 'Lubuak Homestay', 'Raudatul Jannah Homestay', 'Koto Homestay', 'Kubang Homestay', "Homestay Bonjo Sa'diar", 'Homestay Hj Syamsiwar', 'Rumah Gadang Nan Tigo Homestay', 'Rumah Gadang Bonjo', 'Penginapan Muslim Za Kenan', 'Parak Kayu Homestay', 'Elita Homestay', 'Jiwa Malapeh', 'Koto Hills', 'H.Rosma', 'R&A', 'Rumah Gadang Puti Bungsu'],
+      'CANDUANG': ['Rezki Syariah'],
+      'TILATANG KAMANG': ['Rumah Gadang Baukia', 'Salamah Homestay', 'Rumah Cristal', 'Bunga Tirta Sari', 'Bunga Sonsang Syariah', 'Raflesia Homestay', 'Sumatra ecoresort', 'Rumah Pakan Kamih', 'Villa ambacang syariah', 'Pakoan Indah Hotel', "Bontie's", 'The Balcone Hotel', 'Sawah indah', 'Arro Hotel', 'Omi Homestay'],
+      'KAMANG MAGEK': ['Homestay lje Syariah', 'Rumah Umi AWR', 'Rumah Bako', 'Kamang Resort', 'Homestay Rumah Gadang Tarusan', 'Gisel hs', 'Hs Syariah Mamaku Lubuk Basung']
+    };
+
+    function buildInitialWisata() {
+      const list = [];
+      let id = 1;
+      for (const kec of KECAMATAN) {
+        for (const name of (WISATA_NAMES[kec] || [])) {
+          list.push({ id: 'w_' + (id++), name, kec, wisnu: zeros12(), wisman: zeros12() });
+        }
+      }
+      return list;
+    }
+
+    function buildInitialAkomodasi() {
+      const list = [];
+      let id = 1;
+      for (const kec of KECAMATAN) {
+        for (const name of (AKOMODASI_NAMES[kec] || [])) {
+          list.push({ id: 'a_' + (id++), name, kec, counts: zeros12() });
+        }
+      }
+      return list;
+    }
+
+    const INITIAL_WISATA = buildInitialWisata();
+    const INITIAL_AKOMODASI = buildInitialAkomodasi();
+    const cloneData = (d) => JSON.parse(JSON.stringify(d));
+
+    function loadInitialState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.wisata) && Array.isArray(parsed.akomodasi)) {
+            return { wisata: parsed.wisata, akomodasi: parsed.akomodasi, logs: parsed.logs || [], updatedAt: parsed.updatedAt || Date.now() };
+          }
+        }
+      } catch (_) {}
+      return { wisata: cloneData(INITIAL_WISATA), akomodasi: cloneData(INITIAL_AKOMODASI), logs: [], updatedAt: Date.now() };
+    }
+
+    let state = loadInitialState();
+    let trendChartInstance = null;
+    let liveRoom = localStorage.getItem(ROOM_KEY) || DEFAULT_LIVE_ROOM;
+    let eventSource = null;
+    let pollTimer = null;
+    let lastSeenMsgId = '';
+    const clientId = 'c_' + Math.random().toString(36).slice(2, 10);
+
+    function showToast(msg, isError = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = `fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl text-white text-sm font-medium shadow-lg ${isError ? 'bg-rose-600' : 'bg-slate-900'}`;
+      el.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 3000);
+    }
+
+    function saveState(publish = true) {
+      state.updatedAt = Date.now();
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+      renderAll();
+      if (publish) publishLiveUpdate();
+    }
+
+    function addLog(text) {
+      state.logs.unshift({ time: new Date().toLocaleTimeString('id-ID'), text });
+      state.logs = state.logs.slice(0, 50);
+    }
+
+    // LIVE SYNC (ntfy.sh - SSE + Polling Backup + Initial Pull)
+    function getTopicName(room) {
+      return 'agam_dbms_2026_' + String(room || '').replace(/[^a-zA-Z0-9_-]/g, '');
+    }
+
+    function applyRemotePayload(rawMessage) {
+      try {
+        const payload = JSON.parse(rawMessage);
+        if (!payload || payload.sender === clientId) return false;
+        if (payload.type === 'FULL_SYNC' && payload.state && Array.isArray(payload.state.wisata) && Array.isArray(payload.state.akomodasi)) {
+          const remoteTs = Number(payload.state.updatedAt || 0);
+          const localTs = Number(state.updatedAt || 0);
+          if (remoteTs > localTs) {
+            state = payload.state;
+            if (!Array.isArray(state.logs)) state.logs = [];
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+            renderAll();
+            return true;
+          }
+        }
+      } catch (_) {}
+      return false;
+    }
+
+    async function pullLatestFromRoom(showFeedback = false) {
+      if (!liveRoom) return;
+      const topic = getTopicName(liveRoom);
+      try {
+        const res = await fetch(`https://ntfy.sh/${topic}/json?poll=1&since=24h`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const text = await res.text();
+        const lines = text.trim().split('\n').filter(Boolean);
+        let updated = false;
+        for (const line of lines) {
+          const env = JSON.parse(line);
+          if (env.id) lastSeenMsgId = env.id;
+          if (env.message && applyRemotePayload(env.message)) updated = true;
+        }
+        if (updated) showToast('Data terbaru ditarik dari perangkat tim');
+        else if (showFeedback) showToast('Data sudah paling baru');
+      } catch (_) {
+        if (showFeedback) showToast('Gagal menarik data ruang live', true);
+      }
+    }
+
+    function updateSyncBadge() {
+      const badge = document.getElementById('statusBadge');
+      const status = document.getElementById('liveRoomStatus');
+      if (liveRoom) {
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse"></span> Live (${liveRoom})`;
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-sky-500/15 text-sky-300 border border-sky-500/30';
+        if (status) status.textContent = `Status: Real-Time Live (${liveRoom}) • Auto-Sync Aktif`;
+      } else {
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Lokal Tersimpan`;
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        if (status) status.textContent = 'Status: Belum terhubung ke ruang live';
+      }
+    }
+
+    function connectLiveRoom(room) {
+      if (eventSource) { eventSource.close(); eventSource = null; }
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      if (!room) { updateSyncBadge(); return; }
+      const topic = getTopicName(room);
+      try {
+        eventSource = new EventSource(`https://ntfy.sh/${topic}/sse`);
+        eventSource.onmessage = (ev) => {
+          try {
+            const env = JSON.parse(ev.data);
+            if (env.id) lastSeenMsgId = env.id;
+            if (env.message && applyRemotePayload(env.message)) {
+              showToast('Data diperbarui secara real-time dari perangkat tim');
+            }
+          } catch (_) {}
+        };
+      } catch (_) {}
+      pullLatestFromRoom(false);
+      pollTimer = setInterval(() => pullLatestFromRoom(false), 12000);
+      updateSyncBadge();
+    }
+
+    function activateLiveRoom() {
+      const val = document.getElementById('liveRoomInput').value.trim() || DEFAULT_LIVE_ROOM;
+      liveRoom = val;
+      localStorage.setItem(ROOM_KEY, liveRoom);
+      connectLiveRoom(liveRoom);
+      publishLiveUpdate();
+      showToast(`Ruang Live aktif: ${liveRoom}`);
+    }
+
+    function publishLiveUpdate() {
+      if (!liveRoom) return;
+      const topic = getTopicName(liveRoom);
+      fetch(`https://ntfy.sh/${topic}`, {
+        method: 'POST',
+        body: JSON.stringify({ sender: clientId, type: 'FULL_SYNC', state })
+      }).catch(() => {});
+    }
+
+    // Tabs & UI
+    function switchTab(tab) {
+      for (const el of document.querySelectorAll('[id^="tab-"]')) el.classList.add('hidden');
+      document.getElementById('tab-' + tab).classList.remove('hidden');
+      for (const btn of document.querySelectorAll('.tab-btn')) {
+        const active = btn.dataset.tab === tab;
+        btn.className = `tab-btn px-4 py-2 rounded-xl text-sm font-semibold ${active ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'}`;
+      }
+      if (tab === 'input') populateInputLocations();
+      if (tab === 'dashboard') renderChart();
+    }
+
+    function populateSelects() {
+      const monthSel = document.getElementById('inputMonth');
+      monthSel.innerHTML = MONTHS.map((m, i) => `<option value="${i}">${m} 2026</option>`).join('');
+
+      const kecOptions = `<option value="">Semua Kecamatan</option>` + KECAMATAN.map(k => `<option value="${k}">${k}</option>`).join('');
+      document.getElementById('inputKec').innerHTML = kecOptions;
+      document.getElementById('filterKecWisata').innerHTML = kecOptions;
+      document.getElementById('filterKecAkomodasi').innerHTML = kecOptions;
+      document.getElementById('newLocKec').innerHTML = KECAMATAN.map(k => `<option value="${k}">${k}</option>`).join('');
+    }
+
+    function populateInputLocations() {
+      const cat = document.getElementById('inputCategory').value;
+      const kec = document.getElementById('inputKec')?.value || '';
+      const baseList = cat === 'wisata' ? state.wisata : state.akomodasi;
+      const list = kec ? baseList.filter(item => item.kec === kec) : baseList;
+      const locSel = document.getElementById('inputLocation');
+      if (!list.length) {
+        locSel.innerHTML = `<option value="">Tidak ada lokasi di kecamatan ini</option>`;
+      } else {
+        locSel.innerHTML = list.map(item => `<option value="${item.id}">${item.kec} — ${item.name}</option>`).join('');
+      }
+      document.getElementById('inputFieldsWisata').classList.toggle('hidden', cat !== 'wisata');
+      document.getElementById('inputFieldsAkomodasi').classList.toggle('hidden', cat !== 'akomodasi');
+      loadInputValues();
+    }
+
+    function loadInputValues() {
+      const cat = document.getElementById('inputCategory').value;
+      const id = document.getElementById('inputLocation').value;
+      const m = Number(document.getElementById('inputMonth').value || 0);
+      if (cat === 'wisata') {
+        const item = state.wisata.find(x => x.id === id);
+        document.getElementById('valWisnu').value = item ? (item.wisnu[m] || 0) : 0;
+        document.getElementById('valWisman').value = item ? (item.wisman[m] || 0) : 0;
+      } else {
+        const item = state.akomodasi.find(x => x.id === id);
+        document.getElementById('valAkomodasi').value = item ? (item.counts[m] || 0) : 0;
+      }
+    }
+
+    function saveMonthlyInput() {
+      const cat = document.getElementById('inputCategory').value;
+      const id = document.getElementById('inputLocation').value;
+      const m = Number(document.getElementById('inputMonth').value || 0);
+      if (cat === 'wisata') {
+        const item = state.wisata.find(x => x.id === id);
+        if (!item) return;
+        item.wisnu[m] = Math.max(0, Number(document.getElementById('valWisnu').value || 0));
+        item.wisman[m] = Math.max(0, Number(document.getElementById('valWisman').value || 0));
+        addLog(`Input wisata ${item.name} (${MONTHS[m]}): Wisnu ${item.wisnu[m]}, Wisman ${item.wisman[m]}`);
+      } else {
+        const item = state.akomodasi.find(x => x.id === id);
+        if (!item) return;
+        item.counts[m] = Math.max(0, Number(document.getElementById('valAkomodasi').value || 0));
+        addLog(`Input akomodasi ${item.name} (${MONTHS[m]}): ${item.counts[m]} tamu`);
+      }
+      saveState(true);
+      showToast('Data tersimpan & disinkronkan');
+    }
+
+    function sumArr(arr) { return (arr || []).reduce((a, b) => a + Number(b || 0), 0); }
+
+    function renderKPIs() {
+      let totalWisnu = 0, totalWisman = 0;
+      for (const w of state.wisata) { totalWisnu += sumArr(w.wisnu); totalWisman += sumArr(w.wisman); }
+      let totalAkom = 0;
+      for (const a of state.akomodasi) totalAkom += sumArr(a.counts);
+
+      document.getElementById('kpiWisata').textContent = (totalWisnu + totalWisman).toLocaleString('id-ID');
+      document.getElementById('kpiWisataSub').textContent = `${state.wisata.length} lokasi • Wisnu + Wisman`;
+      document.getElementById('kpiAkomodasi').textContent = totalAkom.toLocaleString('id-ID');
+      document.getElementById('kpiAkomodasiSub').textContent = `${state.akomodasi.length} hotel/homestay/penginapan`;
+      document.getElementById('kpiWisman').textContent = totalWisman.toLocaleString('id-ID');
+    }
+
+    function renderTopLists() {
+      const topW = [...state.wisata].map(w => ({ ...w, total: sumArr(w.wisnu) + sumArr(w.wisman) })).sort((a, b) => b.total - a.total).slice(0, 10);
+      document.getElementById('topWisataList').innerHTML = topW.map((w, i) => `
+        <div class="py-2 flex items-center justify-between gap-2">
+          <span class="truncate"><strong class="text-slate-400 mr-1.5">${i + 1}.</strong>${w.name} <span class="text-xs text-slate-400">(${w.kec})</span></span>
+          <span class="font-semibold tabular-nums">${w.total.toLocaleString('id-ID')}</span>
+        </div>`).join('');
+
+      const topA = [...state.akomodasi].map(a => ({ ...a, total: sumArr(a.counts) })).sort((a, b) => b.total - a.total).slice(0, 10);
+      document.getElementById('topAkomodasiList').innerHTML = topA.map((a, i) => `
+        <div class="py-2 flex items-center justify-between gap-2">
+          <span class="truncate"><strong class="text-slate-400 mr-1.5">${i + 1}.</strong>${a.name} <span class="text-xs text-slate-400">(${a.kec})</span></span>
+          <span class="font-semibold tabular-nums">${a.total.toLocaleString('id-ID')}</span>
+        </div>`).join('');
+    }
+
+    function renderTables() {
+      const kecW = document.getElementById('filterKecWisata').value;
+      const qW = (document.getElementById('searchWisata').value || '').toLowerCase();
+      const rowsW = state.wisata.filter(w => (!kecW || w.kec === kecW) && (!qW || w.name.toLowerCase().includes(qW) || w.kec.toLowerCase().includes(qW)));
+      document.getElementById('wisataTableBody').innerHTML = rowsW.map((w, i) => {
+        const wn = sumArr(w.wisnu), wm = sumArr(w.wisman);
+        return `<tr>
+          <td class="py-2 px-3 text-slate-500">${i + 1}</td>
+          <td class="py-2 px-3 font-medium">${w.name}</td>
+          <td class="py-2 px-3 text-slate-500 text-xs">${w.kec}</td>
+          <td class="py-2 px-3 text-right tabular-nums">${wn.toLocaleString('id-ID')}</td>
+          <td class="py-2 px-3 text-right tabular-nums">${wm.toLocaleString('id-ID')}</td>
+          <td class="py-2 px-3 text-right font-semibold tabular-nums">${(wn + wm).toLocaleString('id-ID')}</td>
+        </tr>`;
+      }).join('');
+
+      const kecA = document.getElementById('filterKecAkomodasi').value;
+      const qA = (document.getElementById('searchAkomodasi').value || '').toLowerCase();
+      const rowsA = state.akomodasi.filter(a => (!kecA || a.kec === kecA) && (!qA || a.name.toLowerCase().includes(qA) || a.kec.toLowerCase().includes(qA)));
+      document.getElementById('akomodasiTableBody').innerHTML = rowsA.map((a, i) => {
+        const t = sumArr(a.counts);
+        return `<tr>
+          <td class="py-2 px-3 text-slate-500">${i + 1}</td>
+          <td class="py-2 px-3 font-medium">${a.name}</td>
+          <td class="py-2 px-3 text-slate-500 text-xs">${a.kec}</td>
+          <td class="py-2 px-3 text-right font-semibold tabular-nums">${t.toLocaleString('id-ID')}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    function renderLogs() {
+      const el = document.getElementById('logsList');
+      if (!state.logs.length) { el.innerHTML = '<div class="py-4 text-slate-400">Belum ada aktivitas tercatat.</div>'; return; }
+      el.innerHTML = state.logs.map(l => `<div class="py-2 flex justify-between gap-3"><span>${l.text}</span><span class="text-xs text-slate-400 shrink-0">${l.time}</span></div>`).join('');
+    }
+
+    function renderChart() {
+      const wMonthly = zeros12(), aMonthly = zeros12();
+      for (const w of state.wisata) for (let i = 0; i < 12; i++) wMonthly[i] += Number(w.wisnu[i] || 0) + Number(w.wisman[i] || 0);
+      for (const a of state.akomodasi) for (let i = 0; i < 12; i++) aMonthly[i] += Number(a.counts[i] || 0);
+
+      const ctx = document.getElementById('trendChart');
+      if (trendChartInstance) trendChartInstance.destroy();
+      trendChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: MONTHS,
+          datasets: [
+            { label: 'Objek Wisata', data: wMonthly, borderColor: '#059669', backgroundColor: 'rgba(5,150,105,0.12)', fill: true, tension: 0.3 },
+            { label: 'Akomodasi', data: aMonthly, borderColor: '#0284c7', backgroundColor: 'rgba(2,132,199,0.10)', fill: true, tension: 0.3 }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+    }
+
+    function renderAll() {
+      renderKPIs();
+      renderTopLists();
+      renderTables();
+      renderLogs();
+      if (!document.getElementById('tab-dashboard').classList.contains('hidden')) renderChart();
+    }
+
+    // Modals & Actions
+    function openSyncModal() {
+      document.getElementById('liveRoomInput').value = liveRoom || DEFAULT_LIVE_ROOM;
+      updateSyncBadge();
+      const m = document.getElementById('syncModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+    function closeSyncModal() {
+      const m = document.getElementById('syncModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function openAddLocationModal() {
+      const m = document.getElementById('addLocModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+    function closeAddLocationModal() {
+      const m = document.getElementById('addLocModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function saveNewLocation() {
+      const cat = document.getElementById('newLocCategory').value;
+      const kec = document.getElementById('newLocKec').value;
+      const name = document.getElementById('newLocName').value.trim();
+      if (!name) return showToast('Nama lokasi wajib diisi', true);
+      if (cat === 'wisata') state.wisata.push({ id: 'w_' + Date.now(), name, kec, wisnu: zeros12(), wisman: zeros12() });
+      else state.akomodasi.push({ id: 'a_' + Date.now(), name, kec, counts: zeros12() });
+      addLog(`Tambah lokasi ${cat}: ${name} (${kec})`);
+      document.getElementById('newLocName').value = '';
+      closeAddLocationModal();
+      saveState(true);
+      showToast('Lokasi ditambahkan');
+    }
+
+    function resetAllCountsToZero() {
+      state.wisata.forEach(w => { w.wisnu = zeros12(); w.wisman = zeros12(); });
+      state.akomodasi.forEach(a => { a.counts = zeros12(); });
+      addLog('Reset semua jumlah kunjungan ke 0');
+      saveState(true);
+      showToast('Semua jumlah kunjungan direset ke 0');
+    }
+
+    function exportJsonPackage() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `dbms-agam-2026-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+    }
+
+    function importJsonPackage(ev) {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || ''));
+          if (!Array.isArray(parsed.wisata) || !Array.isArray(parsed.akomodasi)) return showToast('Format JSON tidak valid', true);
+          state = { wisata: parsed.wisata, akomodasi: parsed.akomodasi, logs: parsed.logs || [], updatedAt: Date.now() };
+          addLog('Import paket data JSON');
+          saveState(true);
+          showToast('Paket JSON berhasil diimpor');
+        } catch (_) {
+          showToast('Gagal membaca JSON', true);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function createSnapshotCode() {
+      const code = btoa(unescape(encodeURIComponent(JSON.stringify(state))));
+      const box = document.getElementById('snapshotBox');
+      box.value = code;
+      navigator.clipboard?.writeText(code).catch(() => {});
+      showToast('Kode snapshot dibuat & disalin');
+    }
+
+    function applySnapshotCode() {
+      const raw = document.getElementById('snapshotBox').value.trim();
+      if (!raw) return showToast('Tempel kode snapshot dulu', true);
+      try {
+        const parsed = JSON.parse(decodeURIComponent(escape(atob(raw))));
+        if (!Array.isArray(parsed.wisata) || !Array.isArray(parsed.akomodasi)) return showToast('Kode snapshot tidak valid', true);
+        state = { wisata: parsed.wisata, akomodasi: parsed.akomodasi, logs: parsed.logs || [], updatedAt: Date.now() };
+        addLog('Terapkan kode snapshot');
+        saveState(true);
+        showToast('Kode snapshot diterapkan');
+      } catch (_) {
+        showToast('Gagal mendekode snapshot', true);
+      }
+    }
+
+    function exportExcel() {
+      const wb = XLSX.utils.book_new();
+      const wRows = state.wisata.map((w, i) => {
+        const wn = sumArr(w.wisnu), wm = sumArr(w.wisman);
+        return { No: i + 1, Kecamatan: w.kec, 'Objek Wisata': w.name, Wisnu: wn, Wisman: wm, Total: wn + wm };
+      });
+      const aRows = state.akomodasi.map((a, i) => ({
+        No: i + 1, Kecamatan: a.kec, 'Fasilitas Akomodasi': a.name, 'Total Tamu': sumArr(a.counts)
+      }));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(wRows), 'Objek Wisata');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(aRows), 'Hotel & Homestay');
+      XLSX.writeFile(wb, 'DBMS_Kunjungan_Wisatawan_Agam_2026.xlsx');
+    }
+
+    // Init
+    populateSelects();
+    renderAll();
+    connectLiveRoom(liveRoom);
+  </script>
+</body>
+</html>
